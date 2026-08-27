@@ -1,0 +1,24 @@
+[package]
+name = "api"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+application = { workspace = true }
+domain = { workspace = true }
+infrastructure = { workspace = true }
+
+tokio = { workspace = true }
+serde = { workspace = true }
+sqlx = { workspace = true }
+config = { workspace = true }
+dotenvy = { workspace = true }
+
+tonic = "0.14"
+prost = "0.14"
+tonic-prost = "0.14"
+tonic-types = "0.14"
+
+[build-dependencies]
+tonic-prost-build = "0.14"
+protoc-bin-vendored = "3"

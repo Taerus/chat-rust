@@ -1,0 +1,7 @@
+[server]
+host = "127.0.0.1"
+port = 50051
+
+[database]
+url = "postgres://app:app_password@localhost:5433/chat_dev"
+max_connections = 5

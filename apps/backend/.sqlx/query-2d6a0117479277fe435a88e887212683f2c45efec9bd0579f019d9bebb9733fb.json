@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO public.users (id, login, display_name, created_at, updated_at)\n            VALUES ($1, $2, $3, NOW(), NOW())\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2d6a0117479277fe435a88e887212683f2c45efec9bd0579f019d9bebb9733fb"
+}
