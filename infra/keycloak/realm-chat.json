@@ -1,0 +1,71 @@
+{
+  "realm": "chat",
+  "enabled": true,
+  "sslRequired": "none",
+
+  "clients": [
+    {
+      "clientId": "chat-bff",
+      "enabled": true,
+      "protocol": "openid-connect",
+
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${CHAT_BFF_CLIENT_SECRET}",
+
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+
+      "redirectUris": [
+        "http://localhost:5000/auth/callback"
+      ],
+
+      "webOrigins": [
+        "http://localhost:9001"
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "dev",
+      "enabled": true,
+      "email": "dev@example.local",
+      "emailVerified": true,
+      "firstName": "John",
+      "lastName": "Smith",
+
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@example.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Admin",
+
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ],
+
+      "clientRoles": {
+        "realm-management": [
+          "realm-admin"
+        ]
+      }
+    }
+  ]
+}

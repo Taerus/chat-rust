@@ -11,11 +11,11 @@ backend-dev:
     cd {{backend_dir}} && cargo watch -c -x run
 
 # Démarre le back for front
-bbf-run:
+bff-run:
     cd {{bff_dir}} && cargo run -p api
 
 # Démarre le back for front en mode dev:
-bbf-dev:
+bff-dev:
     cd {{bff_dir}} && cargo watch -c -x run
 
 # Démarre le back for front en mode dev:
@@ -34,7 +34,7 @@ db-up:
 
 # Arrête Postgres et détruit les volumes (réinitialisation complète)
 db-clean:
-	docker compose down -v
+	docker compose down -v postgres
 
 # Applique les migrations SQLx
 db-migrate:
@@ -51,3 +51,9 @@ db-reset: db-clean db-up
 	sqlx database create
 	just db-migrate
 	just db-seed
+
+# Lance le conteneur keycloak
+keycloak-up:
+    docker compose up -d keycloak
+
+alias kc-up := keycloak-up

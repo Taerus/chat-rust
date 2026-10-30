@@ -3,6 +3,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use tonic_types::StatusExt;
+use crate::auth::error::AuthError;
+use crate::auth::error_codes::AUTHENTICATION_FAILED;
 
 #[derive(Debug, Serialize)]
 pub struct ErrorResponse {
@@ -31,8 +33,23 @@ impl ApiError {
         }
     }
 
+    pub fn unauthorized(
+        code: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            code,
+            message,
+        )
+    }
+
     pub fn internal(message: impl Into<String>) -> Self {
-        Self::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR".to_string(), message)
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "INTERNAL_SERVER_ERROR".to_string(),
+            message,
+        )
     }
 }
 
@@ -70,5 +87,29 @@ impl From<tonic::Status> for ApiError {
             reason,
             status.message(),
         )
+    }
+}
+
+impl From<tower_sessions::session::Error> for ApiError {
+    fn from(err: tower_sessions::session::Error) -> Self {
+        eprintln!("[ERROR] Session error: {err}");
+
+        ApiError::internal("An unexpected error occurred")
+    }
+}
+
+impl From<AuthError> for ApiError {
+    fn from(err: AuthError) -> Self {
+        eprintln!("[ERROR] Authentication error: {err}");
+
+        match err {
+            AuthError::ProviderConfiguration =>
+                ApiError::internal("Authentication provider configuration error"),
+
+            AuthError::InvalidIdToken |
+            AuthError::TokenExchange |
+            AuthError::MissingIdToken =>
+                ApiError::unauthorized(AUTHENTICATION_FAILED, "Authentication failed"),
+        }
     }
 }

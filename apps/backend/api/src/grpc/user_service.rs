@@ -33,7 +33,8 @@ impl UserService for UserGrpcService {
             display_name: request.display_name,
         };
 
-        let result = self.create_user.execute(command).await
+        let result = self.create_user
+            .execute(command).await
             .map_err(map_user_application_error)?;
 
         Ok(Response::new(CreateUserResponse {
@@ -50,7 +51,8 @@ impl UserService for UserGrpcService {
             login: request.login,
         };
 
-        let result = self.get_user_by_login.execute(query).await
+        let result = self.get_user_by_login
+            .execute(query).await
             .map_err(map_user_application_error)?;
 
         Ok(Response::new(GetUserByLoginResponse {

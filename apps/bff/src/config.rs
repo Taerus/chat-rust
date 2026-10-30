@@ -12,9 +12,23 @@ pub struct BackendSettings {
 }
 
 #[derive(Debug, Deserialize, Clone)]
+pub struct AuthSettings {
+    pub keycloak: KeycloakSettings,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct KeycloakSettings {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+    pub redirect_url: String,
+}
+
+#[derive(Debug, Deserialize, Clone)]
 pub struct Settings {
     pub server: ServerSettings,
     pub backend: BackendSettings,
+    pub auth: AuthSettings,
 }
 
 impl Settings {
@@ -24,7 +38,7 @@ impl Settings {
         let config = config::Config::builder()
             .add_source(config::File::with_name("config/default").required(false))
             .add_source(
-                config::Environment::default()
+                config::Environment::with_prefix("BFF")
                     .separator("__")
                     .try_parsing(true),
             )
