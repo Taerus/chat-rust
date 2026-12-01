@@ -6,7 +6,7 @@ port = 5000
 url = "http://127.0.0.1:50051"
 
 [auth.keycloak]
-issuer = "http://localhost:8080/realms/chat"
+issuer = "http://localhost:8090/realms/chat"
 client_id = "chat-bff"
 client_secret = "dev-chat-bff-secret"
 redirect_url = "http://localhost:5000/auth/callback"

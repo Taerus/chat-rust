@@ -1,4 +1,4 @@
-use crate::users::{UserApplicationError, UserRepository, UserResult};
+use crate::users::{UserRepository, UserResult};
 use domain::users::{DisplayName, Login, User};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -42,10 +42,6 @@ impl CreateUserUseCase {
         let login = Login::parse(cmd.login)?;
         let display_name = DisplayName::parse(cmd.display_name)?;
 
-        if self.user_repository.find_by_login(&login).await?.is_some() {
-            return Err(UserApplicationError::AlreadyExists);
-        }
-
         let user = User::create(login, display_name);
         self.user_repository.save(&user).await?;
 
@@ -53,158 +49,169 @@ impl CreateUserUseCase {
     }
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use async_trait::async_trait;
+    use crate::users::{MockUserRepository, SaveUserError, UserApplicationError};
     use domain::users::UserDomainError;
-    use std::sync::Mutex;
-
-    #[derive(Default)]
-    struct MockUserRepository {
-        existing_user: Option<User>,
-        find_error: Option<UserApplicationError>,
-        save_error: Option<UserApplicationError>,
-        saved_users: Mutex<Vec<User>>,
-    }
-
-    #[async_trait]
-    impl UserRepository for MockUserRepository {
-        async fn save(&self, user: &User) -> UserResult<()> {
-            if let Some(err) = &self.save_error {
-                return Err(err.clone());
-            }
-
-            self.saved_users.lock().unwrap().push(user.clone());
-
-            Ok(())
-        }
-
-        async fn update(&self, _user: &User) -> UserResult<()> {
-            unimplemented!("not used by CreateUserUseCase")
-        }
-
-        async fn find_by_id(&self, _id: domain::users::UserId) -> UserResult<Option<User>> {
-            unimplemented!("not used by CreateUserUseCase")
-        }
-
-        async fn find_by_login(&self, _login: &Login) -> UserResult<Option<User>> {
-            if let Some(err) = &self.find_error {
-                return Err(err.clone());
-            }
-
-            Ok(self.existing_user.clone())
-        }
-
-        async fn find_all(&self) -> UserResult<Vec<User>> {
-            unimplemented!("not used by CreateUserUseCase")
-        }
-
-        async fn delete(&self, _id: domain::users::UserId) -> UserResult<()> {
-            unimplemented!("not used by CreateUserUseCase")
-        }
-    }
-
-    fn command(login: &str, display_name: &str) -> CreateUserCommand {
-        CreateUserCommand {
-            login: login.to_string(),
-            display_name: display_name.to_string(),
-        }
-    }
+    use std::assert_matches;
+    use std::sync::Arc;
+    use uuid::Uuid;
+    use crate::errors::RepositoryError;
 
     #[tokio::test]
-    async fn should_create_user_when_login_and_display_name_are_valid() {
-        let repository = Arc::new(MockUserRepository::default());
-        let use_case = CreateUserUseCase::new(repository.clone());
+    async fn creates_user_with_valid_data() {
+        // Arrange
+        let mut repository = MockUserRepository::new();
 
-        let response = use_case
-            .execute(command("jdoe", "John Doe"))
-            .await
-            .expect("user creation should succeed");
+        repository
+            .expect_save()
+            .withf(|user| { user.login().as_str() == "alice" && user.display_name().as_str() == "Alice"})
+            .times(1)
+            .returning(|_| Ok(()));
 
-        assert_eq!(response.login, "jdoe");
-        assert_eq!(response.display_name, "John Doe");
-        assert_eq!(repository.saved_users.lock().unwrap().len(), 1);
-    }
-
-    #[tokio::test]
-    async fn should_fail_when_login_is_empty() {
-        let repository = Arc::new(MockUserRepository::default());
-        let use_case = CreateUserUseCase::new(repository.clone());
-
-        let error = use_case
-            .execute(command("", "John Doe"))
-            .await
-            .unwrap_err();
-
-        assert_eq!(error, UserApplicationError::Domain(UserDomainError::EmptyLogin));
-        assert!(repository.saved_users.lock().unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn should_fail_when_display_name_is_invalid() {
-        let repository = Arc::new(MockUserRepository::default());
-        let use_case = CreateUserUseCase::new(repository.clone());
-
-        let error = use_case
-            .execute(command("jdoe", ""))
-            .await
-            .unwrap_err();
-
-        assert_eq!(error, UserApplicationError::Domain(UserDomainError::EmptyDisplayName));
-        assert!(repository.saved_users.lock().unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn should_fail_when_login_is_already_taken() {
-        let existing_user = User::create(
-            Login::parse("jdoe").unwrap(),
-            DisplayName::parse("Existing John").unwrap(),
+        let use_case = CreateUserUseCase::new(
+            Arc::new(repository),
         );
-        let repository = Arc::new(MockUserRepository {
-            existing_user: Some(existing_user),
-            ..Default::default()
-        });
-        let use_case = CreateUserUseCase::new(repository.clone());
 
-        let error = use_case
-            .execute(command("jdoe", "John Doe"))
+        let command = CreateUserCommand {
+            login: "alice".into(),
+            display_name: "Alice".into(),
+        };
+
+        // Act
+        let response = use_case
+            .execute(command)
             .await
-            .unwrap_err();
+            .expect("User creation should succeed");
 
-        assert_eq!(error, UserApplicationError::AlreadyExists);
-        assert!(repository.saved_users.lock().unwrap().is_empty());
+        // Assert
+        assert_eq!(response.login, "alice");
+        assert_eq!(response.display_name, "Alice");
+        assert_ne!(response.id, Uuid::nil());
     }
 
     #[tokio::test]
-    async fn should_propagate_error_when_find_by_login_fails() {
-        let repository = Arc::new(MockUserRepository {
-            find_error: Some(UserApplicationError::NotFound),
-            ..Default::default()
-        });
-        let use_case = CreateUserUseCase::new(repository.clone());
+    async fn rejects_invalid_login_without_calling_repository() {
+        // Arrange
+        let mut repository = MockUserRepository::new();
 
+        repository
+            .expect_save()
+            .never();
+
+        let use_case = CreateUserUseCase::new(
+            Arc::new(repository),
+        );
+
+        let command = CreateUserCommand {
+            login: "".into(),
+            display_name: "Alice".into(),
+        };
+
+        // Act
         let error = use_case
-            .execute(command("jdoe", "John Doe"))
+            .execute(command)
             .await
-            .unwrap_err();
+            .expect_err("User creation should fail");
 
-        assert_eq!(error, UserApplicationError::NotFound);
+        // Assert
+        assert_matches!(error, UserApplicationError::Domain(UserDomainError::EmptyLogin))
     }
 
     #[tokio::test]
-    async fn should_propagate_error_when_save_fails() {
-        let repository = Arc::new(MockUserRepository {
-            save_error: Some(UserApplicationError::AlreadyExists),
-            ..Default::default()
-        });
-        let use_case = CreateUserUseCase::new(repository.clone());
+    async fn rejects_invalid_display_name_without_calling_repository() {
+        // Arrange
+        let mut repository = MockUserRepository::new();
 
+        repository
+            .expect_save()
+            .never();
+
+        let use_case = CreateUserUseCase::new(
+            Arc::new(repository),
+        );
+
+        let command = CreateUserCommand {
+            login: "alice".into(),
+            display_name: "".into(),
+        };
+
+        // Act
+        let result = use_case
+            .execute(command)
+            .await;
+
+        // Assert
+        assert_matches!(result, Err(UserApplicationError::Domain(UserDomainError::EmptyDisplayName)));
+    }
+
+    #[tokio::test]
+    async fn rejects_already_existing_user() {
+        // Arrange
+        let mut repository = MockUserRepository::new();
+
+        repository
+            .expect_save()
+            .once()
+            .withf(|user| user.login().as_str() == "alice")
+            .returning(|_| Err(SaveUserError::LoginAlreadyExists));
+
+        let use_case = CreateUserUseCase::new(
+            Arc::new(repository)
+        );
+
+        let command = CreateUserCommand {
+            login: "alice".into(),
+            display_name: "Alice".into(),
+        };
+
+        // Act
         let error = use_case
-            .execute(command("jdoe", "John Doe"))
+            .execute(command)
             .await
-            .unwrap_err();
+            .expect_err("User creation should fail");
 
-        assert_eq!(error, UserApplicationError::AlreadyExists);
+        // Assert
+        assert_matches!(error, UserApplicationError::LoginAlreadyExists);
+    }
+
+    #[tokio::test]
+    async fn fail_when_repository_unavailable() {
+        // Arrange
+        let mut repository = MockUserRepository::new();
+
+        repository
+            .expect_save()
+            .once()
+            .returning(|_| Err(
+                SaveUserError::Repository(
+                    RepositoryError::Unavailable { source: "error".into() },
+                ),
+            ));
+
+        let use_case = CreateUserUseCase::new(
+            Arc::new(repository),
+        );
+
+        let command = CreateUserCommand {
+            login: "alice".into(),
+            display_name: "Alice".into(),
+        };
+
+        // Act
+        let error = use_case
+            .execute(command)
+            .await
+            .expect_err("user creation should fail");
+
+        // Assert
+        assert_matches!(
+            error,
+            UserApplicationError::Repository(
+                RepositoryError::Unavailable { .. }
+            )
+        );
     }
 }

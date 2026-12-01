@@ -9,6 +9,8 @@ domain = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
+log = "0.4.35"
 
 [dev-dependencies]
 tokio = { workspace = true }
+mockall = { workspace = true }

@@ -12,6 +12,23 @@ const form = reactive({
   displayName: '',
 })
 
+const user = ref("");
+
+const fetchUser = async () => {
+  console.log("Loading user...")
+  const response = await fetch('api/auth/me')
+
+  if (!response.ok) {
+    user.value = `Error : ${ response.statusText }`
+    return
+  }
+
+  const payload = await response.json()
+
+  user.value = payload.username
+}
+fetchUser()
+
 async function onSubmit() {
   errorMessage.value = null
   loading.value = true
@@ -33,6 +50,8 @@ async function onSubmit() {
   <q-card style="width: 400px; max-width: 90vw">
     <q-card-section>
       <div class="text-h6">Créer un compte</div>
+      <a href="/api/auth/login">Login</a> | <a href="/api/auth/logout">Logout</a>
+      <pre>{{ user }}</pre>
     </q-card-section>
 
     <q-card-section>

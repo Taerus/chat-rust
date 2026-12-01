@@ -109,7 +109,7 @@ impl Display for Login {
 // ==========================================
 // DisplayName
 // ==========================================
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DisplayName(String);
 
 impl DisplayName {

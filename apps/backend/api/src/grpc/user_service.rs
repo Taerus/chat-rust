@@ -3,6 +3,7 @@ use super::user::user_service_server::UserService;
 use super::user::{CreateUserRequest, CreateUserResponse, GetUserByLoginRequest, GetUserByLoginResponse};
 use application::users::{CreateUserCommand, CreateUserUseCase, GetUserByLoginQuery, GetUserByLoginUseCase, UserApplicationError};
 use domain::users::UserDomainError;
+use std::error::Error;
 use std::sync::Arc;
 use tonic::{Code, Request, Response, Status};
 
@@ -63,13 +64,13 @@ impl UserService for UserGrpcService {
     }
 }
 
-fn map_user_application_error(err: UserApplicationError) -> tonic::Status {
+fn map_user_application_error(err: UserApplicationError) -> Status {
     match err {
         UserApplicationError::Domain(domain_err) => {
             map_user_domain_error(domain_err)
         }
 
-        UserApplicationError::AlreadyExists => grpc_error(
+        UserApplicationError::LoginAlreadyExists => grpc_error(
             Code::AlreadyExists,
             "USER_ALREADY_EXISTS",
             "user",
@@ -83,14 +84,15 @@ fn map_user_application_error(err: UserApplicationError) -> tonic::Status {
             err.to_string(),
         ),
 
-        UserApplicationError::Infrastructure(msg) => {
-            eprintln!("[CRITICAL] Infrastructure error: {msg}");
+        UserApplicationError::Repository(err) => {
+            let err = err.source().expect("source error missing");
+            eprintln!("[CRITICAL] Repository error: {err}");
             tonic::Status::internal("An unexpected error occurred")
         }
     }
 }
 
-fn map_user_domain_error(err: UserDomainError) -> tonic::Status {
+fn map_user_domain_error(err: UserDomainError) -> Status {
     match err {
         UserDomainError::EmptyLogin => grpc_error(
             Code::InvalidArgument,

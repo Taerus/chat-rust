@@ -1,6 +1,6 @@
 use crate::users::value_objects::*;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct User {
     id: UserId,
     login: Login,

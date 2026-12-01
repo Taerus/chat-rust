@@ -1,6 +1,6 @@
-backend_dir := "apps/backend"
-bff_dir := "apps/bff"
-front_dir := "apps/frontend"
+backend_dir := justfile_directory() / "apps/backend"
+bff_dir := justfile_directory() / "apps/bff"
+front_dir := justfile_directory() / "apps/frontend"
 
 # Démarre le backend
 backend-run:
@@ -9,6 +9,12 @@ backend-run:
 # Démarre le backend en mode dev:
 backend-dev:
     cd {{backend_dir}} && cargo watch -c -x run
+
+backend-test:
+    cd {{backend_dir}} && \
+    DATABASE_URL="postgres://app_test:test_password@localhost:5434/chat_test" \
+    SQLX_OFFLINE=true \
+    cargo test --workspace
 
 # Démarre le back for front
 bff-run:
@@ -23,7 +29,7 @@ front-dev:
     cd {{front_dir}} && npm run dev
 
 sqlx-prepare:
-    cd {{backend_dir}} && cargo sqlx prepare --workspace
+    cd {{backend_dir}} && cargo sqlx prepare --workspace -- --all-targets
 
 sqlx-check:
     cd {{backend_dir}} && cargo sqlx prepare --workspace --check
@@ -51,6 +57,9 @@ db-reset: db-clean db-up
 	sqlx database create
 	just db-migrate
 	just db-seed
+
+test-db-up:
+    docker compose up -d postgres-test
 
 # Lance le conteneur keycloak
 keycloak-up:
