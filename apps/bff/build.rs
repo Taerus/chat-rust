@@ -9,7 +9,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build_server(false)
         .build_client(true)
         .compile_protos(
-            &["../../proto/chat/user/v1/user.proto"],
+            &[
+                "../../proto/chat/user/v1/user.proto",
+                "../../proto/chat/auth/v1/auth.proto",
+            ],
             &["../../proto"],
         )?;
 

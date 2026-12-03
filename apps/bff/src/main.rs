@@ -18,6 +18,7 @@ use openidconnect::reqwest;
 use tokio::net::TcpListener;
 use tower_sessions::cookie::SameSite;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
+use crate::grpc::auth::authentication_service_client::AuthenticationServiceClient;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -35,12 +36,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         &auth.client_secret,
         &auth.redirect_url,
     ).await?;
-
-    let user_client =
-        UserServiceClient::connect(settings.backend.url).await?;
-
+    
     let state = AppState {
-        user_client,
+        auth_client: AuthenticationServiceClient::connect(settings.backend.url.clone()).await?,
+        user_client: UserServiceClient::connect(settings.backend.url.clone()).await?,
         oidc: OidcProvider {
             client: oidc_client,
             http_client: oidc_http_client,

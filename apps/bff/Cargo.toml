@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 tokio = { version = "1.53.1", features = ["macros", "rt", "rt-multi-thread"] }
 serde = { version = "1.0.229", features = ["derive"] }
+uuid = { version = "1.24.0", features = ["serde"] }
 axum = "0.8.9"
 tonic = "0.14"
 prost = "0.14"
